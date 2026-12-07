@@ -23,9 +23,9 @@ services:
     image: postgres:16
     container_name: postgres
     environment:
-      POSTGRES_USER: sujet3
-      POSTGRES_PASSWORD: sujet3
-      POSTGRES_DB: sujet3
+      POSTGRES_USER: bigdata
+      POSTGRES_PASSWORD: bigdata
+      POSTGRES_DB: social
     ports:
       - "5432:5432"
     volumes:

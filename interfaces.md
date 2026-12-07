@@ -37,3 +37,10 @@ Format JSON :
 - Positif : score > 0,05
 - Negatif : score < -0,05
 - Neutre : entre les deux
+
+## Base PostgreSQL
+- Hote : localhost
+- Port : 5432
+- Base : social
+- Utilisateur : bigdata
+- Mot de passe : bigdata
