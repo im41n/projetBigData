@@ -1,0 +1,31 @@
+CAS D'ERREURS TYPIQUES DE VADER (échantillon de 10 000 tweets)
+
+1. Ironie / sarcasme
+Tweet : Haha, I'm sooo bored.... Friends are great aren't they? Oh I broke my TV
+Label : 0 (négatif)   Prédiction VADER : positif
+Cause : "Haha" et "great" trompent VADER, il ne voit pas le sarcasme
+
+2. Mots positifs qui écrasent un mot négatif
+Tweet : TV w/charley she is too cute and too sweet...trying to get over the blues  cheer me up tweeters
+Label : 0 (négatif)   Prédiction VADER : positif
+Cause : "cute", "sweet", "cheer" pèsent plus que "blues"
+
+3. Mot négatif isolé dans un éloge
+Tweet : More tears, just watched Tru Confessions.  It's probably my favourite Shia LaBeouf movie ever   Everyone should watch this movie.
+Label : 4 (positif)   Prédiction VADER : négatif
+Cause : "tears" tire vers le négatif alors que le tweet est élogieux
+
+4. Sentiment mixte
+Tweet : @ridley1013 I agree. The shapeshifting is a copout. I was so excited for Angela's ep, I thought it was this week.  Noah was awesome tho!
+Label : 0 (négatif)   Prédiction VADER : positif
+Cause : critique puis compliment, "awesome" l'emporte
+
+5. Sentiment mixte (tristesse après une formule positive)
+Tweet : Good morning! Can't believe this is my last week in London  But I will be back in the Marketingworld of London for sure!
+Label : 0 (négatif)   Prédiction VADER : positif
+Cause : "Good morning" positif, mais le tweet exprime de la tristesse
+
+6. Argot
+Tweet : Seems that I'm having one of my &quot;kewl-mooded&quot; dayz somehow  Probably. Or I should drink less coffee?.. O_o argh. Need to buy coffee.
+Label : 4 (positif)   Prédiction VADER : négatif
+Cause : vocabulaire d'argot ("kewl", "dayz", "argh") que VADER interprète mal
