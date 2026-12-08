@@ -1,3 +1,4 @@
 nltk
 textblob
 pandas
+scikit-learn

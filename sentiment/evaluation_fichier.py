@@ -1,28 +1,22 @@
 import pandas as pd
-from nltk.sentiment.vader import SentimentIntensityAnalyzer
 from textblob import TextBlob
+
+from sentiment_function import sentiment, classer
 
 df = pd.read_csv("sentiment140_10000.csv",
                  encoding="latin-1", header=None,
                  names=["label", "id", "date", "query", "user", "text"])
 
-SEUIL = 0.05  # seuil du projet : ne pas le changer en cours de route
-
-sia = SentimentIntensityAnalyzer()
-
-def classer(score):
-    if score > SEUIL:
-        return "positif"
-    if score < -SEUIL:
-        return "negatif"
-    return "neutre"                 
 
 def vader(texte):
-    return classer(sia.polarity_scores(texte)["compound"])
+    # Etiquette seule, issue de la fonction unique du projet
+    return sentiment(texte)[0]
+
+
 # Seuil TextBlob = 0.05 par cohérence avec VADER (choix de M3, non fixé par le guide)
+# Il utilise la même fonction classer, donc le même seuil que VADER.
 def textblob(texte):
     return classer(TextBlob(texte).sentiment.polarity)
-
 # RÈGLE DES CLASSES
 # Sentiment140 n'a que 2 classes (0 = négatif, 4 = positif).
 # Le modèle en produit 3 (positif, négatif, neutre).
@@ -45,3 +39,4 @@ erreurs = df[(pred_vader != "neutre") & (pred_vader != verite)].copy()
 erreurs["prediction"] = pred_vader[erreurs.index]
 print("\nExemples de tweets mal classés par VADER :")
 print(erreurs[["text", "label", "prediction"]].head(10).to_string())
+print(erreurs[["text", "label", "prediction"]].iloc[10:20].to_string())

@@ -29,3 +29,24 @@ Cause : "Good morning" positif, mais le tweet exprime de la tristesse
 Tweet : Seems that I'm having one of my &quot;kewl-mooded&quot; dayz somehow  Probably. Or I should drink less coffee?.. O_o argh. Need to buy coffee.
 Label : 4 (positif)   Prédiction VADER : négatif
 Cause : vocabulaire d'argot ("kewl", "dayz", "argh") que VADER interprète mal
+
+
+7. Ironie / sarcasme
+Tweet : @k_austin awe  double today and thursday? damnnn girl. gotta love regal minimum wage pay.
+Label : 0 (négatif)   Prédiction VADER : positif
+Cause : "gotta love" est sarcastique, VADER lit le mot "love" au premier degré
+
+8. Mot positif trompeur (souhait)
+Tweet : i think @JonathanRKnight lost the net ? sure hope not
+Label : 0 (négatif)   Prédiction VADER : positif
+Cause : "hope" pèse positif, mais le tweet exprime une inquiétude
+
+9. Humour / mot négatif sorti de son contexte
+Tweet : @wandaharland i will continue to smuggle whole crates in my bra then!
+Label : 4 (positif)   Prédiction VADER : négatif
+Cause : "smuggle" est lu comme négatif, le ton est blagueur
+
+10. Label probablement faux
+Tweet : @_adriii OMGOSH, they're like biscuits, so so so yum. xD you haven't lived until you've eaten them missy :p &amp; i miss you too  x
+Label : 0 (négatif)   Prédiction VADER : positif
+Cause : le tweet est clairement enthousiaste, c'est le label automatique qui est discutable
