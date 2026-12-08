@@ -1,90 +1,131 @@
-import streamlit as st
+import time
+from datetime import timedelta
+
 import pandas as pd
 import psycopg2
+import streamlit as st
 
-st.set_page_config(page_title="Sujet 3 - Dashboard", layout="wide")
-st.title("Surveillance en temps reel - Sujet 3")
+st.set_page_config(page_title="Surveillance reseaux sociaux", layout="wide")
+st.title("Surveillance des reseaux sociaux en temps reel")
 
-def lire_table(requete, colonnes):
+
+def connexion():
+    return psycopg2.connect(
+        host="localhost", port=5432, dbname="social",
+        user="bigdata", password="bigdata",
+    )
+
+
+def lire_requete(sql, parametres):
+    conn = connexion()
     try:
-        connexion = psycopg2.connect(
-            host="localhost",
-            port=5432,
-            dbname="social",
-            user="bigdata",
-            password="bigdata",
-        )
-        donnees = pd.read_sql_query(requete, connexion)
-        connexion.close()
-        return donnees
-    except Exception as erreur:
-        st.error(f"Connexion PostgreSQL impossible : {erreur}")
-        return pd.DataFrame(columns=colonnes)
+        return pd.read_sql(sql, conn, params=parametres)
+    finally:
+        conn.close()
 
-hashtags = lire_table(
-    "SELECT window_start, hashtag, count FROM hashtag_counts ORDER BY window_start, hashtag",
-    ["window_start", "hashtag", "count"],
-)
-trends = lire_table(
-    "SELECT window_start, hashtag, count, is_trending FROM trends ORDER BY window_start, hashtag",
-    ["window_start", "hashtag", "count", "is_trending"],
-)
-sentiments = lire_table(
-    "SELECT window_start, positifs, negatifs, neutres FROM sentiment_by_window ORDER BY window_start",
-    ["window_start", "positifs", "negatifs", "neutres"],
-)
+
+try:
+    hashtags_df = lire_requete(
+        "SELECT DISTINCT hashtag FROM hashtag_counts ORDER BY hashtag", []
+    )
+    max_df = lire_requete(
+        "SELECT MAX(window_start) AS derniere_fenetre FROM hashtag_counts", []
+    )
+except Exception as erreur:
+    st.error(f"Connexion PostgreSQL impossible : {erreur}")
+    st.stop()
 
 st.sidebar.header("Filtres")
-options_hashtag = ["tous"]
-if not hashtags.empty:
-    options_hashtag += sorted(hashtags["hashtag"].dropna().unique().tolist())
+options_hashtag = ["tous"] + hashtags_df["hashtag"].tolist()
 filtre_hashtag = st.sidebar.selectbox("Hashtag", options_hashtag)
-filtre_sentiment = st.sidebar.selectbox("Sentiment", ["tous", "positif", "negatif", "neutre"])
+filtre_periode = st.sidebar.selectbox(
+    "Periode",
+    ["tout", "5 dernieres minutes", "15 dernieres minutes", "60 dernieres minutes"],
+)
+filtre_sentiment = st.sidebar.selectbox(
+    "Sentiment", ["tous", "positifs", "negatifs", "neutres"]
+)
+rafraichissement = st.sidebar.checkbox("Rafraichissement automatique", value=False)
+intervalle = st.sidebar.selectbox("Intervalle (secondes)", [5, 10, 30], index=1)
 
-if filtre_hashtag == "tous":
-    hashtags_filtres = hashtags
-    trends_filtres = trends
-else:
-    hashtags_filtres = hashtags[hashtags["hashtag"] == filtre_hashtag]
-    trends_filtres = trends[trends["hashtag"] == filtre_hashtag]
+borne_periode = None
+derniere_fenetre = max_df.iloc[0]["derniere_fenetre"]
+if filtre_periode != "tout" and pd.notna(derniere_fenetre):
+    minutes = int(filtre_periode.split()[0])
+    borne_periode = pd.to_datetime(derniere_fenetre) - timedelta(minutes=minutes)
+
+
+def requete_filtree(table, avec_hashtag):
+    conditions = []
+    parametres = []
+    if avec_hashtag and filtre_hashtag != "tous":
+        conditions.append("hashtag = %s")
+        parametres.append(filtre_hashtag)
+    if borne_periode is not None:
+        conditions.append("window_start >= %s")
+        parametres.append(borne_periode)
+    sql = f"SELECT * FROM {table}"
+    if conditions:
+        sql += " WHERE " + " AND ".join(conditions)
+    sql += " ORDER BY window_start"
+    return lire_requete(sql, parametres)
+
+
+hashtag_counts = requete_filtree("hashtag_counts", avec_hashtag=True)
+trends = requete_filtree("trends", avec_hashtag=True)
+sentiment = requete_filtree("sentiment_by_window", avec_hashtag=False)
+
+for df in (hashtag_counts, trends, sentiment):
+    if not df.empty:
+        df["window_start"] = pd.to_datetime(df["window_start"])
 
 st.header("1. Overview")
-st.write("Volume par minute")
-if hashtags_filtres.empty:
-    st.write("Aucune donnee pour le moment dans hashtag_counts.")
+if hashtag_counts.empty:
+    st.info("Aucune donnee pour le moment dans hashtag_counts.")
 else:
-    volume = hashtags_filtres.groupby("window_start", as_index=False)["count"].sum()
-    st.bar_chart(volume, x="window_start", y="count")
+    st.write("Volume par minute")
+    st.bar_chart(hashtag_counts.groupby("window_start")["count"].sum())
 
 st.header("2. Live Monitoring")
-st.write("Dernieres minutes")
-if hashtags_filtres.empty:
-    st.write("Aucune donnee pour le moment dans hashtag_counts.")
+if hashtag_counts.empty:
+    st.info("Aucune donnee pour le moment dans hashtag_counts.")
 else:
-    st.dataframe(hashtags_filtres.tail(20))
+    st.write("Dernieres lignes hashtag_counts")
+    st.dataframe(hashtag_counts.tail(20), use_container_width=True)
+if not sentiment.empty:
+    st.write("Dernieres lignes sentiment_by_window")
+    st.dataframe(sentiment.tail(20), use_container_width=True)
 
 st.header("3. Trend Analysis")
-st.write("Hashtags les plus frequents")
-if hashtags_filtres.empty:
-    st.write("Aucune donnee pour le moment dans hashtag_counts.")
+if hashtag_counts.empty:
+    st.info("Aucune donnee pour le moment dans hashtag_counts.")
 else:
-    frequents = (
-        hashtags_filtres.groupby("hashtag", as_index=False)["count"]
-        .sum()
-        .sort_values("count", ascending=False)
-    )
-    st.dataframe(frequents)
-    if not trends_filtres.empty:
-        st.write("Tendances detectees")
-        st.dataframe(trends_filtres[trends_filtres["is_trending"] == True])
+    frequents = hashtag_counts.groupby("hashtag")["count"].sum().sort_values(ascending=False)
+    st.write("Hashtags les plus frequents")
+    st.bar_chart(frequents.head(10))
+st.write("Tendances detectees")
+tendances = trends[trends["is_trending"] == True] if not trends.empty else trends
+if tendances.empty:
+    st.info("Aucune tendance detectee pour le moment.")
+else:
+    st.dataframe(tendances[["window_start", "hashtag", "count"]], use_container_width=True)
 
 st.header("4. Sentiment Analysis")
-st.write("Repartition positif / negatif / neutre")
-if sentiments.empty:
-    st.write("Aucune donnee pour le moment dans sentiment_by_window.")
+if sentiment.empty:
+    st.info("Aucune donnee pour le moment dans sentiment_by_window.")
 else:
-    st.bar_chart(sentiments.set_index("window_start"))
+    colonnes = ["positifs", "negatifs", "neutres"]
+    if filtre_sentiment != "tous":
+        colonnes = [filtre_sentiment]
+    st.line_chart(sentiment.set_index("window_start")[colonnes])
+    st.dataframe(sentiment, use_container_width=True)
 
 st.header("5. Filtres")
-st.write(f"Hashtag choisi : {filtre_hashtag} | Sentiment choisi : {filtre_sentiment}")
-st.write("Donnees lues depuis PostgreSQL, base social.")
+st.write(f"Hashtag : {filtre_hashtag}")
+st.write(f"Periode : {filtre_periode}")
+st.write(f"Sentiment : {filtre_sentiment}")
+st.write("Donnees lues depuis PostgreSQL, base social, filtres en requetes SQL parametrees.")
+
+if rafraichissement:
+    time.sleep(intervalle)
+    st.rerun()
