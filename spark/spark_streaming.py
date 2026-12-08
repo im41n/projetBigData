@@ -1,7 +1,13 @@
+import os
+import psycopg2
 from pyspark.sql import SparkSession
 from pyspark.sql.functions import (from_json, col, current_timestamp, expr,
-                                   explode, window, lower)
-from pyspark.sql.types import StructType, StructField, StringType, LongType, IntegerType
+                                   explode, window)
+from pyspark.sql.types import StructType, StructField, StringType, IntegerType
+
+PG = dict(host=os.getenv("PG_HOST", "localhost"),
+          port=int(os.getenv("PG_PORT", "5432")),
+          dbname="social", user="bigdata", password="bigdata")
 
 spark = (SparkSession.builder.appName("hashtags")
          .config("spark.sql.shuffle.partitions", "2").getOrCreate())
@@ -21,7 +27,7 @@ raw = (spark.readStream.format("kafka")
 tweets = (raw.select(from_json(col("value").cast("string"), schema).alias("t"),
                      col("timestamp").alias("kafka_ts"))
           .select("t.*", "kafka_ts")
-          .withColumn("event_time", current_timestamp()))   # temps d'arrivée, pas la date 2009
+          .withColumn("event_time", current_timestamp()))
 
 tags = (tweets
         .withColumn("tags", expr(r"regexp_extract_all(lower(text), '(#\\w+)', 1)"))
@@ -31,6 +37,49 @@ counts = (tags.withWatermark("event_time", "2 minutes")
           .groupBy(window("event_time", "1 minute"), "hashtag").count()
           .select(col("window.start").alias("window_start"), "hashtag", "count"))
 
-q = (counts.writeStream.outputMode("complete" if False else "update")
-     .format("console").option("truncate", "false").start())
-q.awaitTermination()
+
+def write_batch(df, batch_id):
+    rows = df.collect()
+    if not rows:
+        return
+    conn = psycopg2.connect(**PG)
+    try:
+        with conn, conn.cursor() as cur:
+            for r in rows:
+                ws, tag, cnt = r["window_start"], r["hashtag"], int(r["count"])
+                # somme des 10 fenêtres précédentes (fenêtres absentes = 0)
+                cur.execute(
+                    "SELECT COALESCE(SUM(count),0) FROM hashtag_counts "
+                    "WHERE hashtag=%s AND window_start < %s "
+                    "AND window_start >= %s - interval '10 minutes'", (tag, ws, ws))
+                avg = float(cur.fetchone()[0]) / 10.0
+                # table 1 : un lot rejoué remplace ses lignes
+                cur.execute(
+                    "INSERT INTO hashtag_counts (window_start, hashtag, count) "
+                    "VALUES (%s,%s,%s) "
+                    "ON CONFLICT (window_start, hashtag) DO UPDATE SET count = EXCLUDED.count",
+                    (ws, tag, cnt))
+                is_trend = cnt > 3 * avg and cnt > 20
+                print(f"[batch {batch_id}] {ws} {tag} count={cnt} moy10={avg:.1f} tendance={is_trend}")
+                if is_trend:  # table 2
+                    cur.execute(
+                        "INSERT INTO trends (window_start, hashtag, count, is_trending) "
+                        "VALUES (%s,%s,%s,TRUE) "
+                        "ON CONFLICT (window_start, hashtag) DO UPDATE "
+                        "SET count = EXCLUDED.count, is_trending = TRUE",
+                        (ws, tag, cnt))
+    finally:
+        conn.close()
+
+
+q1 = (counts.writeStream.outputMode("update")
+      .foreachBatch(write_batch).queryName("hashtags").start())
+
+# Comparaison envoyés / traités : messages par minute (console)
+total = (tweets.withWatermark("event_time", "2 minutes")
+         .groupBy(window("event_time", "1 minute")).count()
+         .select(col("window.start").alias("window_start"), col("count").alias("messages")))
+q2 = (total.writeStream.outputMode("update").format("console")
+      .option("truncate", "false").queryName("total").start())
+
+spark.streams.awaitAnyTermination()

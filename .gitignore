@@ -2,4 +2,5 @@ venv/
 __pycache__/
 *.csv
 checkpoints/
-.env
+.envspark.log
+spark.log
