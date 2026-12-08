@@ -28,6 +28,8 @@ if args.interval < 1:
 url = f"https://mastodon.social/api/v1/timelines/tag/{quote(tag, safe='')}"
 dernier_id = None
 total = 0
+ids_vus = set()
+doublons = 0
 producteur = None
 if args.send:
     producteur = KafkaProducer(bootstrap_servers="localhost:9092")
@@ -58,6 +60,9 @@ try:
             dernier_id = str(post["id"])
             if not texte:
                 continue
+            if dernier_id in ids_vus:
+                doublons += 1
+                continue
 
             message = {
                 "id": dernier_id,
@@ -73,6 +78,7 @@ try:
                 contenu = json.dumps(message, ensure_ascii=False).encode("utf-8")
                 producteur.send("tweets-raw", contenu).get(timeout=15)
                 print(f"Kafka a confirmé le post {message['id']}")
+            ids_vus.add(dernier_id)
             nouveaux += 1
             total += 1
 
@@ -81,9 +87,12 @@ try:
 
 except KeyboardInterrupt:
     print(f"\nCollecte arrêtée. Total de posts affichés : {total}")
+    print(f"Doublons ignorés : {doublons}")
 
 finally:
     if producteur is not None:
         producteur.close()
+
+
 
 
