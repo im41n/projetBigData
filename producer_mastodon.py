@@ -70,6 +70,7 @@ try:
                 "user": post["account"]["acct"],
                 "text": texte,
                 "label": None,
+                "source": "mastodon",
             }
 
             if producteur is None:
@@ -92,6 +93,7 @@ except KeyboardInterrupt:
 finally:
     if producteur is not None:
         producteur.close()
+
 
 
 
