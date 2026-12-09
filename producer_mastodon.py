@@ -4,6 +4,7 @@ import re
 import time
 from datetime import datetime, timezone
 from html import unescape
+from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote
 from urllib.request import urlopen
@@ -17,6 +18,17 @@ options.add_argument(
     "--instance",
     default="mastodon.social,fosstodon.org",
     help="une ou plusieurs instances separees par des virgules, dans l'ordre d'essai",
+)
+options.add_argument(
+    "--state-file",
+    default=None,
+    help="fichier ou garder les identifiants deja traites (par defaut en mode --send : "
+    "mastodon_ids_vus.txt a cote du script)",
+)
+options.add_argument(
+    "--reset-state",
+    action="store_true",
+    help="efface le fichier d'identifiants avant de demarrer",
 )
 
 mode = options.add_mutually_exclusive_group()
@@ -34,6 +46,16 @@ instances = [i.strip() for i in args.instance.split(",") if i.strip()]
 if not instances:
     options.error("--instance doit contenir au moins une instance")
 
+if args.state_file:
+    chemin_etat = Path(args.state_file)
+elif args.send:
+    chemin_etat = Path(__file__).with_name("mastodon_ids_vus.txt")
+else:
+    chemin_etat = None
+
+if args.reset_state and chemin_etat is None:
+    options.error("--reset-state demande --send ou --state-file")
+
 index = 0
 dernier_id = None
 total = 0
@@ -41,8 +63,20 @@ ids_vus = set()
 doublons = 0
 refus_consecutifs = 0
 producteur = None
+fichier_ids = None
 
 try:
+    if chemin_etat is not None:
+        # Memoire des identifiants entre deux lancements : un post deja envoye
+        # n'est pas renvoye a Kafka apres un redemarrage.
+        if args.reset_state and chemin_etat.exists():
+            chemin_etat.unlink()
+        if chemin_etat.exists():
+            lignes = chemin_etat.read_text(encoding="utf-8").splitlines()
+            ids_vus.update(ligne.strip() for ligne in lignes if ligne.strip())
+        print(f"IDs déjà connus rechargés : {len(ids_vus)} ({chemin_etat})")
+        fichier_ids = chemin_etat.open("a", encoding="utf-8")
+
     if args.send:
         producteur = KafkaProducer(bootstrap_servers="localhost:9092")
 
@@ -122,6 +156,9 @@ try:
                 print(f"Kafka a confirmé le post {message['id']}")
 
             ids_vus.add(dernier_id)
+            if fichier_ids is not None:
+                fichier_ids.write(dernier_id + "\n")
+                fichier_ids.flush()
             nouveaux += 1
             total += 1
 
@@ -131,5 +168,7 @@ except KeyboardInterrupt:
     print(f"\nTotal de posts affichés : {total}")
     print(f"Doublons ignorés : {doublons}")
 finally:
+    if fichier_ids is not None:
+        fichier_ids.close()
     if producteur is not None:
         producteur.close()
