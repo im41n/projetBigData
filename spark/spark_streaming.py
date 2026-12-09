@@ -82,5 +82,15 @@ total = (tweets.withWatermark("event_time", "2 minutes")
          .select(col("window.start").alias("window_start"), col("count").alias("messages")))
 q2 = (total.writeStream.outputMode("update").format("console")
       .option("truncate", "false").queryName("total").start())
+from pyspark.sql import functions as F
 
+def lat_batch(df, batch_id):
+    r = df.agg(F.count("*").alias("n"), F.avg("lat").alias("moy"),
+               F.max("lat").alias("max")).first()
+    if r["n"]:
+        print(f"{datetime.now():%H:%M:%S} [latence] batch {batch_id} n={r['n']} "
+              f"moy={r['moy']:.2f}s max={r['max']:.2f}s")
+
+lat = tweets.select((F.col("event_time").cast("double") - F.col("kafka_ts").cast("double")).alias("lat"))
+q3 = lat.writeStream.outputMode("append").foreachBatch(lat_batch).queryName("latence").start()
 spark.streams.awaitAnyTermination()

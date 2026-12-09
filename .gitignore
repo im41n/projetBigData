@@ -7,3 +7,6 @@ spark.log
 spark3.log
 debit.log
 cumul.txt
+latence.log
+redemarrage.log
+reprise.log
