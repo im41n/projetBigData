@@ -1,4 +1,5 @@
 import os
+from datetime import datetime
 import psycopg2
 from pyspark.sql import SparkSession
 from pyspark.sql.functions import (from_json, col, current_timestamp, expr,
@@ -60,7 +61,7 @@ def write_batch(df, batch_id):
                     "ON CONFLICT (window_start, hashtag) DO UPDATE SET count = EXCLUDED.count",
                     (ws, tag, cnt))
                 is_trend = cnt > 3 * avg and cnt > 20
-                print(f"[batch {batch_id}] {ws} {tag} count={cnt} moy10={avg:.1f} tendance={is_trend}")
+                print(f"{datetime.now():%H:%M:%S} [batch {batch_id}] {ws} {tag} count={cnt} moy10={avg:.1f} tendance={is_trend}")
                 if is_trend:  # table 2
                     cur.execute(
                         "INSERT INTO trends (window_start, hashtag, count, is_trending) "
