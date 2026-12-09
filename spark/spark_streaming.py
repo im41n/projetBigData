@@ -1,7 +1,9 @@
 import os
 from datetime import datetime
+
 import psycopg2
 from pyspark.sql import SparkSession
+from pyspark.sql import functions as F
 from pyspark.sql.functions import (from_json, col, current_timestamp, expr,
                                    explode, window)
 from pyspark.sql.types import StructType, StructField, StringType, IntegerType
@@ -9,6 +11,12 @@ from pyspark.sql.types import StructType, StructField, StringType, IntegerType
 PG = dict(host=os.getenv("PG_HOST", "localhost"),
           port=int(os.getenv("PG_PORT", "5432")),
           dbname="social", user="bigdata", password="bigdata")
+
+# Période de chauffe : la règle de tendance n'est évaluée qu'après WARMUP_MIN
+# minutes de flux, le temps que les 10 fenêtres d'historique existent.
+# Pour une démonstration rapide : WARMUP_MIN=0 spark-submit ...
+WARMUP_MIN = int(os.getenv("WARMUP_MIN", "10"))
+DEBUT = datetime.now().replace(second=0, microsecond=0)
 
 spark = (SparkSession.builder.appName("hashtags")
          .config("spark.sql.shuffle.partitions", "2").getOrCreate())
@@ -60,8 +68,11 @@ def write_batch(df, batch_id):
                     "VALUES (%s,%s,%s) "
                     "ON CONFLICT (window_start, hashtag) DO UPDATE SET count = EXCLUDED.count",
                     (ws, tag, cnt))
-                is_trend = cnt > 3 * avg and cnt > 20
-                print(f"{datetime.now():%H:%M:%S} [batch {batch_id}] {ws} {tag} count={cnt} moy10={avg:.1f} tendance={is_trend}")
+                # règle de tendance, évaluée seulement après la période de chauffe
+                chaud = (ws - DEBUT).total_seconds() >= WARMUP_MIN * 60
+                is_trend = chaud and cnt > 3 * avg and cnt > 20
+                print(f"{datetime.now():%H:%M:%S} [batch {batch_id}] {ws} {tag} "
+                      f"count={cnt} moy10={avg:.1f} chaud={chaud} tendance={is_trend}")
                 if is_trend:  # table 2
                     cur.execute(
                         "INSERT INTO trends (window_start, hashtag, count, is_trending) "
@@ -82,8 +93,9 @@ total = (tweets.withWatermark("event_time", "2 minutes")
          .select(col("window.start").alias("window_start"), col("count").alias("messages")))
 q2 = (total.writeStream.outputMode("update").format("console")
       .option("truncate", "false").queryName("total").start())
-from pyspark.sql import functions as F
 
+
+# Latence : heure de traitement Spark moins heure d'envoi enregistrée par Kafka
 def lat_batch(df, batch_id):
     r = df.agg(F.count("*").alias("n"), F.avg("lat").alias("moy"),
                F.max("lat").alias("max")).first()
@@ -91,6 +103,10 @@ def lat_batch(df, batch_id):
         print(f"{datetime.now():%H:%M:%S} [latence] batch {batch_id} n={r['n']} "
               f"moy={r['moy']:.2f}s max={r['max']:.2f}s")
 
-lat = tweets.select((F.col("event_time").cast("double") - F.col("kafka_ts").cast("double")).alias("lat"))
-q3 = lat.writeStream.outputMode("append").foreachBatch(lat_batch).queryName("latence").start()
+
+lat = tweets.select((F.col("event_time").cast("double")
+                     - F.col("kafka_ts").cast("double")).alias("lat"))
+q3 = (lat.writeStream.outputMode("append")
+      .foreachBatch(lat_batch).queryName("latence").start())
+
 spark.streams.awaitAnyTermination()
