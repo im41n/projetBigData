@@ -33,6 +33,9 @@ else:
     sortie = Path(__file__).with_name(f"sentiment140_{args.size}.csv")
 
 groupes = {"0": [], "4": []}
+choisis = {}  # id -> (label, texte) des tweets deja retenus
+doublons_identiques = 0  # meme id, meme label, meme texte
+doublons_conflit = 0  # meme id mais label ou texte different
 
 with source.open(encoding="latin-1", newline="") as fichier:
     for tweet in csv.reader(fichier):
@@ -41,8 +44,19 @@ with source.open(encoding="latin-1", newline="") as fichier:
             continue
 
         label = tweet[0]
-        if label in groupes and len(groupes[label]) < par_classe:
-            groupes[label].append(tweet)
+        if label not in groupes or len(groupes[label]) >= par_classe:
+            continue
+
+        # Un identifiant ne doit apparaitre qu'une seule fois dans l'echantillon
+        if tweet[1] in choisis:
+            if choisis[tweet[1]] == (label, tweet[5]):
+                doublons_identiques += 1
+            else:
+                doublons_conflit += 1
+            continue
+
+        choisis[tweet[1]] = (label, tweet[5])
+        groupes[label].append(tweet)
 
         if len(groupes["0"]) == par_classe and len(groupes["4"]) == par_classe:
             break
@@ -71,4 +85,6 @@ print("Tweets negatifs :", relus["0"])
 print("Tweets positifs :", relus["4"])
 print("Total ecrit     :", relus["0"] + relus["4"])
 print("IDs distincts   :", len(ids))
+print("Doublons ecartes (meme id, meme label et texte) :", doublons_identiques)
+print("Doublons ecartes (meme id, label ou texte different) :", doublons_conflit)
 print("Fichier cree    :", sortie.resolve())
