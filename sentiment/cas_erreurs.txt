@@ -50,3 +50,23 @@ Cause : "smuggle" est lu comme négatif, le ton est blagueur
 Tweet : @_adriii OMGOSH, they're like biscuits, so so so yum. xD you haven't lived until you've eaten them missy :p &amp; i miss you too  x
 Label : 0 (négatif)   Prédiction VADER : positif
 Cause : le tweet est clairement enthousiaste, c'est le label automatique qui est discutable
+
+11. Souhait / regret (motif systématique : "wish", "hope")
+Tweet : @ripley19 I wish I could go, but it's just not financially feasible
+Label : 0 (négatif)   Prédiction VADER : positif
+Cause : "wish" est noté positif dans le lexique VADER, le tweet exprime un regret
+
+12. Souhait / regret
+Tweet : I already miss my puppy  Hopefully I'll see him this weekend!!
+Label : 0 (négatif)   Prédiction VADER : positif
+Cause : "Hopefully" tire vers le positif, "miss" exprime un manque
+
+13. Sentiment mixte
+Tweet : @butterfly562 Thanks Charmaine. How was the interviews?? Still none for me yet
+Label : 0 (négatif)   Prédiction VADER : positif
+Cause : "Thanks" positif, mais le tweet se termine sur une déception
+
+14. Label discutable
+Tweet : @SeanMalarkey What are you doing?  No jumping this morning?
+Label : 4 (positif)   Prédiction VADER : négatif
+Cause : simple question, le label automatique n'est pas fiable

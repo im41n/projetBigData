@@ -1,12 +1,18 @@
+import sys
+
 import pandas as pd
 from textblob import TextBlob
 from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score
 
 from sentiment_function import sentiment, classer
 
-df = pd.read_csv("sentiment140_10000.csv",
+FICHIER = sys.argv[1] if len(sys.argv) > 1 else "sentiment140_10000.csv"
+
+df = pd.read_csv(FICHIER,
                  encoding="latin-1", header=None,
                  names=["label", "id", "date", "query", "user", "text"])
+print(f"Fichier : {FICHIER} ({len(df)} tweets)")
+
 verite = df.label.map({0: "negatif", 4: "positif"})
 
 
