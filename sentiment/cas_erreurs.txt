@@ -1,0 +1,72 @@
+CAS D'ERREURS TYPIQUES DE VADER (échantillon de 10 000 tweets)
+
+1. Ironie / sarcasme
+Tweet : Haha, I'm sooo bored.... Friends are great aren't they? Oh I broke my TV
+Label : 0 (négatif)   Prédiction VADER : positif
+Cause : "Haha" et "great" trompent VADER, il ne voit pas le sarcasme
+
+2. Mots positifs qui écrasent un mot négatif
+Tweet : TV w/charley she is too cute and too sweet...trying to get over the blues  cheer me up tweeters
+Label : 0 (négatif)   Prédiction VADER : positif
+Cause : "cute", "sweet", "cheer" pèsent plus que "blues"
+
+3. Mot négatif isolé dans un éloge
+Tweet : More tears, just watched Tru Confessions.  It's probably my favourite Shia LaBeouf movie ever   Everyone should watch this movie.
+Label : 4 (positif)   Prédiction VADER : négatif
+Cause : "tears" tire vers le négatif alors que le tweet est élogieux
+
+4. Sentiment mixte
+Tweet : @ridley1013 I agree. The shapeshifting is a copout. I was so excited for Angela's ep, I thought it was this week.  Noah was awesome tho!
+Label : 0 (négatif)   Prédiction VADER : positif
+Cause : critique puis compliment, "awesome" l'emporte
+
+5. Sentiment mixte (tristesse après une formule positive)
+Tweet : Good morning! Can't believe this is my last week in London  But I will be back in the Marketingworld of London for sure!
+Label : 0 (négatif)   Prédiction VADER : positif
+Cause : "Good morning" positif, mais le tweet exprime de la tristesse
+
+6. Argot
+Tweet : Seems that I'm having one of my &quot;kewl-mooded&quot; dayz somehow  Probably. Or I should drink less coffee?.. O_o argh. Need to buy coffee.
+Label : 4 (positif)   Prédiction VADER : négatif
+Cause : vocabulaire d'argot ("kewl", "dayz", "argh") que VADER interprète mal
+
+
+7. Ironie / sarcasme
+Tweet : @k_austin awe  double today and thursday? damnnn girl. gotta love regal minimum wage pay.
+Label : 0 (négatif)   Prédiction VADER : positif
+Cause : "gotta love" est sarcastique, VADER lit le mot "love" au premier degré
+
+8. Mot positif trompeur (souhait)
+Tweet : i think @JonathanRKnight lost the net ? sure hope not
+Label : 0 (négatif)   Prédiction VADER : positif
+Cause : "hope" pèse positif, mais le tweet exprime une inquiétude
+
+9. Humour / mot négatif sorti de son contexte
+Tweet : @wandaharland i will continue to smuggle whole crates in my bra then!
+Label : 4 (positif)   Prédiction VADER : négatif
+Cause : "smuggle" est lu comme négatif, le ton est blagueur
+
+10. Label probablement faux
+Tweet : @_adriii OMGOSH, they're like biscuits, so so so yum. xD you haven't lived until you've eaten them missy :p &amp; i miss you too  x
+Label : 0 (négatif)   Prédiction VADER : positif
+Cause : le tweet est clairement enthousiaste, c'est le label automatique qui est discutable
+
+11. Souhait / regret (motif systématique : "wish", "hope")
+Tweet : @ripley19 I wish I could go, but it's just not financially feasible
+Label : 0 (négatif)   Prédiction VADER : positif
+Cause : "wish" est noté positif dans le lexique VADER, le tweet exprime un regret
+
+12. Souhait / regret
+Tweet : I already miss my puppy  Hopefully I'll see him this weekend!!
+Label : 0 (négatif)   Prédiction VADER : positif
+Cause : "Hopefully" tire vers le positif, "miss" exprime un manque
+
+13. Sentiment mixte
+Tweet : @butterfly562 Thanks Charmaine. How was the interviews?? Still none for me yet
+Label : 0 (négatif)   Prédiction VADER : positif
+Cause : "Thanks" positif, mais le tweet se termine sur une déception
+
+14. Label discutable
+Tweet : @SeanMalarkey What are you doing?  No jumping this morning?
+Label : 4 (positif)   Prédiction VADER : négatif
+Cause : simple question, le label automatique n'est pas fiable
