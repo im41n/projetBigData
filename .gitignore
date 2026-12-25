@@ -1,3 +1,5 @@
 venv/
 __pycache__/
 *.pyc
+mastodon_ids_vus.txt
+test_ids.txt
