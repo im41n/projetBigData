@@ -3,3 +3,8 @@ __pycache__/
 *.pyc
 mastodon_ids_vus.txt
 test_ids.txt
+checkpoints/
+.env
+*.log
+cumul.txt
+preuve_avant_correction.txt
