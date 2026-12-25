@@ -1,3 +1,8 @@
-streamlit
-psycopg2-binary
+kafka-python
+nltk
 pandas
+psycopg2-binary
+pyspark==3.5.0
+scikit-learn
+streamlit
+textblob
