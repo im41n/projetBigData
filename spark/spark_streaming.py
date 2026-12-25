@@ -26,6 +26,7 @@ schema = StructType([
     StructField("id", StringType()), StructField("timestamp", StringType()),
     StructField("user", StringType()), StructField("text", StringType()),
     StructField("label", IntegerType()),
+    StructField("source", StringType()),
 ])
 
 raw = (spark.readStream.format("kafka")
@@ -36,15 +37,18 @@ raw = (spark.readStream.format("kafka")
 tweets = (raw.select(from_json(col("value").cast("string"), schema).alias("t"),
                      col("timestamp").alias("kafka_ts"))
           .select("t.*", "kafka_ts")
-          .withColumn("event_time", current_timestamp()))
+          .withColumn("event_time", current_timestamp())
+          .withColumn("source", F.coalesce(col("source"),
+              F.when(col("label").isNotNull(), F.lit("sentiment140"))
+              .otherwise(F.lit("inconnu")))))
 
 tags = (tweets
         .withColumn("tags", expr(r"regexp_extract_all(lower(text), '(#\\w+)', 1)"))
-        .select("event_time", explode("tags").alias("hashtag")))
+        .select("event_time", "source", explode("tags").alias("hashtag")))
 
 counts = (tags.withWatermark("event_time", "2 minutes")
-          .groupBy(window("event_time", "1 minute"), "hashtag").count()
-          .select(col("window.start").alias("window_start"), "hashtag", "count"))
+          .groupBy(window("event_time", "1 minute"), "source", "hashtag").count()
+          .select(col("window.start").alias("window_start"), "source", "hashtag", "count"))
 
 
 def write_batch(df, batch_id):
@@ -56,30 +60,31 @@ def write_batch(df, batch_id):
         with conn, conn.cursor() as cur:
             for r in rows:
                 ws, tag, cnt = r["window_start"], r["hashtag"], int(r["count"])
+                src = r["source"]
                 # somme des 10 fenêtres précédentes (fenêtres absentes = 0)
                 cur.execute(
                     "SELECT COALESCE(SUM(count),0) FROM hashtag_counts "
-                    "WHERE hashtag=%s AND window_start < %s "
-                    "AND window_start >= %s - interval '10 minutes'", (tag, ws, ws))
+                    "WHERE source=%s AND hashtag=%s AND window_start < %s "
+                    "AND window_start >= %s - interval '10 minutes'", (src, tag, ws, ws))
                 avg = float(cur.fetchone()[0]) / 10.0
                 # table 1 : un lot rejoué remplace ses lignes
                 cur.execute(
-                    "INSERT INTO hashtag_counts (window_start, hashtag, count) "
-                    "VALUES (%s,%s,%s) "
-                    "ON CONFLICT (window_start, hashtag) DO UPDATE SET count = EXCLUDED.count",
-                    (ws, tag, cnt))
+                    "INSERT INTO hashtag_counts (window_start, source, hashtag, count) "
+                    "VALUES (%s,%s,%s,%s) "
+                    "ON CONFLICT (window_start, source, hashtag) DO UPDATE SET count = EXCLUDED.count",
+                    (ws, src, tag, cnt))
                 # règle de tendance, évaluée seulement après la période de chauffe
                 chaud = (ws - DEBUT).total_seconds() >= WARMUP_MIN * 60
                 is_trend = chaud and cnt > 3 * avg and cnt > 20
-                print(f"{datetime.now():%H:%M:%S} [batch {batch_id}] {ws} {tag} "
+                print(f"{datetime.now():%H:%M:%S} [batch {batch_id}] {ws} {src} {tag} "
                       f"count={cnt} moy10={avg:.1f} chaud={chaud} tendance={is_trend}")
                 if is_trend:  # table 2
                     cur.execute(
-                        "INSERT INTO trends (window_start, hashtag, count, is_trending) "
-                        "VALUES (%s,%s,%s,TRUE) "
-                        "ON CONFLICT (window_start, hashtag) DO UPDATE "
+                        "INSERT INTO trends (window_start, source, hashtag, count, is_trending) "
+                        "VALUES (%s,%s,%s,%s,TRUE) "
+                        "ON CONFLICT (window_start, source, hashtag) DO UPDATE "
                         "SET count = EXCLUDED.count, is_trending = TRUE",
-                        (ws, tag, cnt))
+                        (ws, src, tag, cnt))
     finally:
         conn.close()
 
