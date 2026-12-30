@@ -90,7 +90,7 @@ def write_batch(df, batch_id):
 
 
 q1 = (counts.writeStream.outputMode("update")
-      .foreachBatch(write_batch).queryName("hashtags").start())
+      .foreachBatch(write_batch).queryName("hashtags").option("checkpointLocation", "checkpoints/hashtags").start())
 
 # Comparaison envoyés / traités : messages par minute (console)
 total = (tweets.withWatermark("event_time", "2 minutes")

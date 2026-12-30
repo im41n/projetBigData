@@ -5,11 +5,18 @@ TOKEN = os.environ["IG_TOKEN"]
 FICHIER = "ig_envoyes.txt"
 
 def lire(chemin, champs):
-    r = requests.get("https://graph.facebook.com/v26.0/" + chemin,
-                     params={"fields": champs, "access_token": TOKEN}, timeout=30)
-    if not r.ok:
-        raise SystemExit(f"Erreur {r.status_code} : {r.json()}")
-    return r.json().get("data", [])
+    url = "https://graph.facebook.com/v26.0/" + chemin
+    params = {"fields": champs, "access_token": TOKEN}
+    resultats = []
+    while url:
+        r = requests.get(url, params=params, timeout=30)
+        if not r.ok:
+            raise SystemExit(f"Erreur {r.status_code} : {r.json()}")
+        page = r.json()
+        resultats += page.get("data", [])
+        url = page.get("paging", {}).get("next")
+        params = None   # l'adresse suivante contient deja les parametres
+    return resultats
 
 vus = set()
 if os.path.exists(FICHIER):
