@@ -16,6 +16,7 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       CLUSTER_ID: sujet3-bigdata-kafka-01
+      KAFKA_LOG_DIRS: /var/lib/kafka/data  
     volumes:
       - kafka-data:/var/lib/kafka/data
 
@@ -30,6 +31,7 @@ services:
       - "5432:5432"
     volumes:
       - pg-data:/var/lib/postgresql/data
+      - ./sql/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
 
 volumes:
   kafka-data:

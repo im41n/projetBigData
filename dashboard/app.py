@@ -42,6 +42,10 @@ filtre_periode = st.sidebar.selectbox(
     "Periode",
     ["tout", "5 dernieres minutes", "15 dernieres minutes", "60 dernieres minutes"],
 )
+filtre_source = st.sidebar.selectbox(
+    "Source",
+    ["toutes", "sentiment140", "mastodon", "twitter", "instagram", "inconnu"],
+)
 filtre_sentiment = st.sidebar.selectbox(
     "Sentiment", ["tous", "positifs", "negatifs", "neutres"]
 )
@@ -55,12 +59,15 @@ if filtre_periode != "tout" and pd.notna(derniere_fenetre):
     borne_periode = pd.to_datetime(derniere_fenetre) - timedelta(minutes=minutes)
 
 
-def requete_filtree(table, avec_hashtag):
+def requete_filtree(table, avec_hashtag, avec_source):
     conditions = []
     parametres = []
     if avec_hashtag and filtre_hashtag != "tous":
         conditions.append("hashtag = %s")
         parametres.append(filtre_hashtag)
+    if avec_source and filtre_source != "toutes":
+        conditions.append("source = %s")
+        parametres.append(filtre_source)
     if borne_periode is not None:
         conditions.append("window_start >= %s")
         parametres.append(borne_periode)
@@ -71,9 +78,11 @@ def requete_filtree(table, avec_hashtag):
     return lire_requete(sql, parametres)
 
 
-hashtag_counts = requete_filtree("hashtag_counts", avec_hashtag=True)
-trends = requete_filtree("trends", avec_hashtag=True)
-sentiment = requete_filtree("sentiment_by_window", avec_hashtag=False)
+hashtag_counts = requete_filtree("hashtag_counts", avec_hashtag=True, avec_source=True)
+trends = requete_filtree("trends", avec_hashtag=True, avec_source=True)
+sentiment = requete_filtree("sentiment_by_window", avec_hashtag=False, avec_source=False)
+
+
 
 for df in (hashtag_counts, trends, sentiment):
     if not df.empty:
@@ -108,7 +117,7 @@ tendances = trends[trends["is_trending"] == True] if not trends.empty else trend
 if tendances.empty:
     st.info("Aucune tendance detectee pour le moment.")
 else:
-    st.dataframe(tendances[["window_start", "hashtag", "count"]], use_container_width=True)
+    st.dataframe(tendances[["window_start", "source", "hashtag", "count"]], use_container_width=True)
 
 st.header("4. Sentiment Analysis")
 if sentiment.empty:
@@ -122,6 +131,7 @@ else:
 
 st.header("5. Filtres")
 st.write(f"Hashtag : {filtre_hashtag}")
+st.write(f"Source : {filtre_source}")
 st.write(f"Periode : {filtre_periode}")
 st.write(f"Sentiment : {filtre_sentiment}")
 st.write("Donnees lues depuis PostgreSQL, base social, filtres en requetes SQL parametrees.")

@@ -58,3 +58,18 @@ Spark utilise des fenetres d'une minute et un watermark de 2 minutes.
 - sentiment/ : evaluation et fonction sentiment M3.
 - spark/spark_sentiment.py, spark/postgres_writer.py : integration sentiment et ecriture PostgreSQL.
 - dashboard/app.py, sql/schema.sql, interfaces.md : sortie M4.
+
+## Demarrage
+1. `docker compose up -d`
+2. Creer le topic : `docker exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic tweets-raw --partitions 1 --replication-factor 1`
+3. Activer Python : `source ~/bigdata/venv/bin/activate`
+4. Spark : `spark-submit --packages org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.0 spark/spark_streaming.py`
+5. Producteur (second terminal) : `python producteurs/producer_replay.py --limit 1000 --rate 10 --send`
+6. Dashboard : `streamlit run dashboard/app.py`
+
+## Base existante sans colonne source
+`docker compose exec -T postgres psql -U bigdata -d social < sql/migration_source.sql`
+
+## Instagram
+`read -s -p "Jeton : " IG_TOKEN; export IG_TOKEN`, puis `python producer_instagram.py`, puis `unset IG_TOKEN`.
+Ne jamais ecrire le jeton dans un fichier.
