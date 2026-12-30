@@ -8,3 +8,5 @@ checkpoints/
 *.log
 cumul.txt
 preuve_avant_correction.txt
+
+ig_envoyes.txt
