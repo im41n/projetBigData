@@ -1,6 +1,6 @@
-Script d'evaluation du sentiment (M3, jour 1)
+Script d'evaluation du sentiment
 
-Prerequis : le fichier sentiment140_10000.csv (fourni par M1) doit etre
+Prerequis : le fichier sentiment140_10000.csv doit etre
 place dans le meme dossier que evaluation_fichier.py.
 
 Installation et lancement :
