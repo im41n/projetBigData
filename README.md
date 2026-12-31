@@ -4,12 +4,11 @@ Pipeline Big Data de detection de tendances et d'analyse de sentiment :
 producteurs Python -> Kafka -> Spark Structured Streaming -> PostgreSQL -> dashboard Streamlit.
 
 ## Architecture
-
-- M1 collecte : rejeu Sentiment140 et flux live Mastodon vers le topic Kafka tweets-raw.
-- M2 Kafka et Spark 1 : comptage des hashtags par fenetre d'une minute, detection des tendances et pic provoque.
-- M3 sentiment : evaluation VADER et TextBlob, requete Spark 2 de sentiment par fenetre.
-- M4 sortie : schema PostgreSQL, connecteur Spark vers PostgreSQL, dashboard Streamlit et integration.
-
+- Collecte : rejeu Sentiment140 et flux live Mastodon vers le topic Kafka tweets-raw.
+- Kafka et Spark 1 : comptage des hashtags par fenetre d'une minute, detection des tendances et pic provoque.
+- Sentiment : evaluation VADER et TextBlob, requete Spark 2 de sentiment par fenetre.
+- Sortie : schema PostgreSQL, connecteur Spark vers PostgreSQL, dashboard Streamlit et integration.
+  
 Regle de tendance : count superieur a 3 fois la moyenne des 10 fenetres precedentes et count superieur a 20.
 Sentiment VADER : positif si score > 0,05, negatif si score < -0,05, neutre entre les deux.
 Spark utilise des fenetres d'une minute et un watermark de 2 minutes.
@@ -53,19 +52,12 @@ Spark utilise des fenetres d'une minute et un watermark de 2 minutes.
 
 ## Structure
 
-- producer_replay.py, producer_mastodon.py, make_sample.py : collecte M1.
-- spark/spark_streaming.py, spark/spike.py : Kafka, hashtags et tendances M2.
-- sentiment/ : evaluation et fonction sentiment M3.
+- producer_replay.py, producer_mastodon.py, make_sample.py : collecte.
+- spark/spark_streaming.py, spark/spike.py : Kafka, hashtags et tendances.
+- sentiment/ : evaluation et fonction sentiment.
 - spark/spark_sentiment.py, spark/postgres_writer.py : integration sentiment et ecriture PostgreSQL.
-- dashboard/app.py, sql/schema.sql, interfaces.md : sortie M4.
+- dashboard/app.py, sql/schema.sql, interfaces.md : sortie.
 
-## Demarrage
-1. `docker compose up -d`
-2. Creer le topic : `docker exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic tweets-raw --partitions 1 --replication-factor 1`
-3. Activer Python : `source ~/bigdata/venv/bin/activate`
-4. Spark : `spark-submit --packages org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.0 spark/spark_streaming.py`
-5. Producteur (second terminal) : `python producteurs/producer_replay.py --limit 1000 --rate 10 --send`
-6. Dashboard : `streamlit run dashboard/app.py`
 
 ## Base existante sans colonne source
 `docker compose exec -T postgres psql -U bigdata -d social < sql/migration_source.sql`
