@@ -23,7 +23,7 @@ spark.sparkContext.setLogLevel("WARN")
 spark.sparkContext.addPyFile("sentiment_function.py")
 
 # Contrat des messages : id, timestamp, user, text, label (0, 4 ou null)
-# A remplacer par le schema de spark_streaming.py de M2 s'il est different.
+# A remplacer par le schema de spark_streaming.py s'il est different
 schema = StructType([
     StructField("id", StringType()),
     StructField("timestamp", StringType()),
