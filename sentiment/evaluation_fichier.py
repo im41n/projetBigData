@@ -13,7 +13,7 @@ def vader(texte):
     return sentiment(texte)[0]
 
 
-# Seuil TextBlob = 0.05 par cohérence avec VADER (choix de M3, non fixé par le guide)
+# Seuil TextBlob = 0.05 par cohérence avec VADER (choix du projet)
 # Il utilise la même fonction classer, donc le même seuil que VADER.
 def textblob(texte):
     return classer(TextBlob(texte).sentiment.polarity)
